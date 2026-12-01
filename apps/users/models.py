@@ -82,6 +82,7 @@ class UserProfile(TimeStampedModel):
     dashboard_trend_period = models.CharField(max_length=20, default="6m")
     dashboard_trend_start = models.DateField(null=True, blank=True)
     dashboard_trend_end = models.DateField(null=True, blank=True)
+    fresh_start_dismissed_month = models.DateField(null=True, blank=True)
 
     def __str__(self):
         return f"Profile<{self.user.email}>"

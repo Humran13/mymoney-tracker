@@ -28,6 +28,7 @@ from apps.debts.models import Borrowing, BorrowingRepayment, Lending, LendingRep
 from apps.transactions.models import Transaction
 from apps.accounting.models import HeldFundEntry, InventoryLot, InventorySale, InventorySalePayment, ReimbursementClaim, ReimbursementPayment
 from apps.accounting.reporting import period_summary
+from apps.closing.services import reconciliation_adjustments
 
 ZERO = Decimal("0.00")
 
@@ -228,6 +229,8 @@ def period_cash_flow(user, start, end) -> dict:
         "spent": totals["spent"],
         "difference": totals["difference"],
         "message": describe_difference(totals["received"], totals["spent"]),
+        # Kept apart from received/spent: a verified-balance correction is not cash that moved.
+        "reconciliation_adjustments": reconciliation_adjustments(user, start, end),
         "rows": rows,
         "by_type": by_type,
         "fee_total": -by_type.get(AccountPosting.SourceType.FEE, ZERO),

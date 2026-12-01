@@ -71,6 +71,7 @@ def monthly_report_csv(request):
     writer.writerow(["Metric", "Amount (UGX)"])
     for key in [
         "total_income", "total_expenses", "net", "mobile_money_fees", "opening_balance", "closing_balance",
+        "recorded_net_movement", "reconciliation_adjustments", "net_cash_after_held_funds",
         "money_borrowed", "money_lent", "loan_repayments_paid", "loan_repayments_received",
         "opening_outstanding_debts", "closing_outstanding_debts",
         "opening_outstanding_receivables", "closing_outstanding_receivables", "savings_contributions",
@@ -126,7 +127,10 @@ def monthly_report_pdf(request):
         ["Business operating expenses", money(report["business_operating_expenses"])],
         ["Business fees", money(report["business_fees"])],
         ["Business net profit", money(report["business_net_profit"])],
+        ["Recorded net account movements", money(report["recorded_net_movement"])],
+        ["Reconciliation adjustments (not income/expense)", money(report["reconciliation_adjustments"])],
         ["Held-funds liability", money(report["held_funds_liability"])],
+        ["Cash after held funds (indicator, not net worth)", money(report["net_cash_after_held_funds"])],
         ["Reimbursements receivable", money(report["reimbursement_receivable"])],
         ["Customer receivable", money(report["customer_receivable"])],
         ["Mobile money fees", money(report["mobile_money_fees"])],

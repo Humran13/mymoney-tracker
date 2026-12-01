@@ -35,6 +35,14 @@
   </div>
 </div>
 
+{% if breakdown.reconciliation_adjustment %}
+<p class="text-sm bg-sky-50 border border-sky-200 text-sky-900 rounded-lg px-4 py-2 mb-6" data-testid="day-reconciliation">
+  Opening balance verified today: {{ breakdown.reconciliation_adjustment|money }} reconciliation adjustment
+  (verified balance &minus; calculated). It is a correction of the starting position, not income, spending or cash flow.
+  Opening + net recorded movement + adjustment = closing balance.
+</p>
+{% endif %}
+
 <div class="grid lg:grid-cols-2 gap-6">
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
     <h2 class="font-semibold mb-3">Day actions</h2>

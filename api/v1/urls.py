@@ -2,10 +2,11 @@ from django.urls import include, path
 from rest_framework import routers
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from . import views
+from . import checkpoint_views, views
 
 router = routers.DefaultRouter()
 router.register("accounts", views.FinancialAccountViewSet, basename="account")
+router.register("balance-checkpoints", checkpoint_views.BalanceCheckpointViewSet, basename="balance-checkpoint")
 router.register("transfers", views.TransferViewSet, basename="transfer")
 router.register("postings", views.AccountPostingViewSet, basename="posting")
 router.register("categories", views.CategoryViewSet, basename="category")

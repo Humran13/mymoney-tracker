@@ -7,6 +7,14 @@
 {% endblock %}
 {% block content %}
 
+{% if fresh_start_reminder %}
+<div class="bg-sky-50 border border-sky-200 text-sky-900 rounded-lg px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="fresh-start-reminder">
+  <span>A new month has begun and your account balances have not been verified. You can check them against reality in a minute &mdash; or skip it.</span>
+  <a href="{% url 'accounts:start_month' %}" class="font-medium underline whitespace-nowrap">Start New Month &rarr;</a>
+  <form method="post" action="{% url 'accounts:dismiss_fresh_start' %}">{% csrf_token %}<button class="text-sky-800 underline">Not now</button></form>
+</div>
+{% endif %}
+
 {% if warnings %}
 <div class="space-y-2 mb-4">
   {% for w in warnings %}
@@ -73,7 +81,7 @@
 
 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4"><p class="text-xs text-slate-500">Business revenue · {{ month_label }}</p><p class="text-lg font-bold">{{ business_revenue|money }}</p><p class="text-xs text-slate-500">COGS {{ business_cogs|money }} · gross {{ business_gross_profit|money }} · net {{ business_net_profit|money }}</p></div>
-  <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4"><p class="text-xs text-slate-500">Held for other people</p><p class="text-lg font-bold">{{ held_funds_liability|money }}</p><p class="text-xs text-slate-500">Liability, included in account balances but not income.</p></div>
+  <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4"><p class="text-xs text-slate-500">Held for other people</p><p class="text-lg font-bold">{{ held_funds_liability|money }}</p><p class="text-xs text-slate-500">Liability, included in account balances but not income.</p><p class="text-xs text-slate-500">Cash after these obligations (UGX): {{ net_cash_after_held_funds|money }}</p></div>
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4"><p class="text-xs text-slate-500">Agency &amp; customer receivables</p><p class="text-lg font-bold">{{ reimbursement_receivable|money }}</p><p class="text-xs text-slate-500">Reimbursements due · customer balances {{ customer_receivable|money }}</p></div>
 </div>
 

@@ -66,6 +66,12 @@
 <p class="text-sm mb-6 {% if cash.difference < 0 %}text-red-700{% elif cash.difference > 0 %}text-green-700{% else %}text-slate-600 dark:text-slate-300{% endif %}">
   {{ cash.message }}
 </p>
+{% if cash.reconciliation_adjustments %}
+<p class="text-xs text-slate-600 dark:text-slate-300 mb-6" data-testid="cash-reconciliation">
+  Not included above: verified-balance adjustments of {{ cash.reconciliation_adjustments|money }} in this period
+  (what you confirmed an account held versus what was recorded). They are corrections, not cash received or paid out.
+</p>
+{% endif %}
 
 
 <div class="grid lg:grid-cols-2 gap-6 mb-6">

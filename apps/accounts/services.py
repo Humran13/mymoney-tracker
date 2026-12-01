@@ -4,7 +4,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction as db_transaction
 from django.db.models import Sum
 
-from .models import AccountPosting, FinancialAccount, Transfer, balance_start_date
+from .models import AccountPosting, BalanceCheckpoint, FinancialAccount, Transfer, balance_start_date
 
 
 def sync_postings(source_obj, specs, *, user):
@@ -33,34 +33,52 @@ def delete_postings(source_obj):
     AccountPosting.objects.filter(content_type=content_type, object_id=source_obj.pk).delete()
 
 
-def account_balance(account: FinancialAccount) -> Decimal:
-    """`opening_balance` plus every posting inside the account's starting
-    window (`balance_start_date`, declared or derived).
+def active_checkpoint(account: FinancialAccount, as_of=None):
+    """Latest un-voided checkpoint taking effect on/before `as_of` (any date if
+    None). A checkpoint dated after `as_of` is invisible, which is what keeps
+    every earlier month's figures exactly as they were."""
+    qs = BalanceCheckpoint.objects.filter(account=account, voided_at__isnull=True)
+    if as_of is not None:
+        qs = qs.filter(effective_date__lte=as_of)
+    return qs.order_by("-effective_date").first()
 
-    Postings dated before that window are history: they are already reflected
-    in the starting balance the user entered, so adding them again would invent
-    money that was spent long before tracking began.
-    """
-    postings = account.postings.filter(occurred_on__gte=balance_start_date(account))
-    total = postings.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-    return account.opening_balance + total
+
+def balance_base(account: FinancialAccount, as_of=None):
+    """(base_amount, first_date_that_counts) for a balance as of `as_of`:
+    the latest verified checkpoint if one applies, else the original opening."""
+    checkpoint = active_checkpoint(account, as_of)
+    if checkpoint is not None and checkpoint.effective_date >= balance_start_date(account):
+        return checkpoint.verified_balance, checkpoint.effective_date
+    return account.opening_balance, balance_start_date(account)
+
+
+def balance_cutoff(account: FinancialAccount):
+    """Postings dated before this do not change the account's *current* balance."""
+    return balance_base(account)[1]
+
+
+def account_balance_as_of(account: FinancialAccount, as_of=None) -> Decimal:
+    """Balance at the END of `as_of` (current balance when None):
+    base + postings in [base date, as_of]. The one formula every report uses."""
+    base, start = balance_base(account, as_of)
+    postings = account.postings.filter(occurred_on__gte=start)
+    if as_of is not None:
+        postings = postings.filter(occurred_on__lte=as_of)
+    return base + (postings.aggregate(total=Sum("amount"))["total"] or Decimal("0.00"))
+
+
+def account_balance(account: FinancialAccount) -> Decimal:
+    """Current balance: latest verified checkpoint (or the original opening
+    balance) plus postings from that point on. Postings dated before the
+    starting point are history, already reflected in the verified figure."""
+    return account_balance_as_of(account)
 
 
 def bulk_account_balances(user, accounts=None) -> dict:
     accounts = accounts if accounts is not None else FinancialAccount.objects.filter(user=user)
-    accounts = list(accounts)
-    # Each account has its own start date, so the cutoff can't be a single
-    # shared queryset filter. One aggregate per account: users only ever have a
-    # handful of accounts, and correctness here outranks micro-optimising.
-    totals = {}
-    for account in accounts:
-        totals[account.id] = (
-            AccountPosting.objects.filter(
-                user=user, account=account, occurred_on__gte=balance_start_date(account)
-            ).aggregate(total=Sum("amount"))["total"]
-            or Decimal("0.00")
-        )
-    return {acc.id: acc.opening_balance + (totals.get(acc.id) or Decimal("0.00")) for acc in accounts}
+    # One query per account is deliberate: each has its own start/checkpoint,
+    # users hold a handful of accounts, and correctness outranks micro-tuning.
+    return {account.id: account_balance(account) for account in accounts}
 
 
 def total_cash_on_hand(user) -> Decimal:

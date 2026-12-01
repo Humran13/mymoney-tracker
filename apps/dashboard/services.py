@@ -15,6 +15,7 @@ from apps.goals.models import SavingsGoal
 from apps.goals.services import savings_target_calculator
 from apps.reports.services import compute_monthly_report
 from apps.accounting.reporting import period_summary
+from apps.accounts import checkpoints as checkpoint_services
 
 ANALYSIS_URL_NAME = "reports:income_vs_expenses"
 
@@ -290,6 +291,8 @@ def compute_dashboard(user, month_param=None):
         "business_gross_profit": report["business_gross_profit"],
         "business_net_profit": report["business_net_profit"],
         "held_funds_liability": report["held_funds_liability"],
+        "net_cash_after_held_funds": report["net_cash_after_held_funds"],
+        "fresh_start_reminder": checkpoint_services.reminder_due(user, today),
         "reimbursement_receivable": report["reimbursement_receivable"],
         "customer_receivable": report["customer_receivable"],
         "month_value": f"{year:04d}-{month:02d}",

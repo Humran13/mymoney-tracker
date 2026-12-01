@@ -33,6 +33,7 @@ from apps.core.models import AuditEvent
 from apps.debts.models import Borrowing, BorrowingRepayment
 
 from .models import FinancialAccount, balance_start_date
+from .services import active_checkpoint, balance_cutoff, account_balance
 
 ZERO = Decimal("0.00")
 
@@ -68,7 +69,9 @@ def account_reconciliation(account: FinancialAccount) -> dict:
     before = all_postings.filter(occurred_on__lt=start)
     after = all_postings.filter(occurred_on__gte=start)
 
-    current_balance = snapshot_balance(account, start)
+    checkpoint = active_checkpoint(account)
+    # With a verified monthly balance the central calculation is authoritative.
+    current_balance = account_balance(account) if checkpoint else snapshot_balance(account, start)
     created = _created_date(account)
 
     historical_cash_loans = list(
@@ -101,6 +104,12 @@ def account_reconciliation(account: FinancialAccount) -> dict:
         )
 
     ambiguity = []
+    if checkpoint:
+        notes.append(
+            f"Your balance was last verified at the start of {checkpoint.effective_date:%B %Y} "
+            f"({checkpoint.verified_balance:,.2f}). The current balance counts entries from "
+            f"{balance_cutoff(account):%d %b %Y} on top of it; earlier entries remain as history."
+        )
     if before.exists() and account.opening_balance == 0:
         ambiguity.append(
             "Your starting balance is 0 and some entries are dated earlier, so they are not counted. If that "

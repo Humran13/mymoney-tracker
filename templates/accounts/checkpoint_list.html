@@ -1,0 +1,52 @@
+{% extends "base/base.html" %}
+{% load money %}
+{% block title %}Verified balances · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include "base/_back_link.html" with back_url_name="accounts:list" %}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+  <h1 class="text-xl font-semibold">Verified balances</h1>
+  <a href="{% url 'accounts:start_month' %}" class="px-4 py-2 text-sm rounded-lg bg-brand-600 hover:bg-brand-700 text-white">Start New Month</a>
+</div>
+<p class="text-sm text-slate-500 mb-4">Two separate facts per month: how sure you are of the <em>opening balances</em>, and how much <em>activity</em> was recorded.
+Verifying balances does not mean every transaction was entered.</p>
+
+<h2 class="font-semibold mb-2">Recent months</h2>
+<div class="space-y-2 mb-6">
+  {% for m in months %}
+  <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm grid sm:grid-cols-3 gap-1">
+    <p class="font-medium">{{ m.month|date:"F Y" }}</p>
+    <p>Opening balances: <span class="font-medium">{{ m.opening_label }}</span></p>
+    <p>Activity: <span class="font-medium">{{ m.activity_label }}</span></p>
+  </div>
+  {% endfor %}
+</div>
+
+<h2 class="font-semibold mb-2">History</h2>
+<div class="space-y-2">
+  {% for cp in items %}
+  <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm {% if not cp.is_active %}opacity-60{% endif %}">
+    <div class="flex flex-wrap justify-between gap-1">
+      <p class="font-medium">{{ cp.account.name }} &middot; {{ cp.effective_date|date:"F Y" }}{% if not cp.is_active %} <span class="text-xs text-slate-500">(removed)</span>{% endif %}</p>
+      <p>Verified: <span class="font-medium">{{ cp.verified_balance|money }}</span></p>
+    </div>
+    {% if cp.is_active %}
+    <p class="text-slate-500">Reconciliation variance (verified &minus; calculated, not income or expense):
+      <span class="{% if cp.variance < 0 %}text-red-700{% elif cp.variance > 0 %}text-green-700{% endif %}">{% if cp.variance > 0 %}+{% endif %}{{ cp.variance|money }}</span></p>
+    {% if cp.notes %}<p class="text-slate-500">{{ cp.notes }}</p>{% endif %}
+    <div class="flex flex-wrap gap-3 mt-2">
+      <a href="{% url 'accounts:checkpoint_edit' cp.pk %}" class="text-brand-600">Correct</a>
+      <form method="post" action="{% url 'accounts:checkpoint_remove' cp.pk %}" class="flex gap-2 items-center">
+        {% csrf_token %}
+        <input type="text" name="reason" required maxlength="255" placeholder="Reason for removing" class="!w-44 text-xs py-1" aria-label="Reason for removing">
+        <button class="text-slate-500">Remove</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="text-slate-500">Removed: {{ cp.void_reason }}</p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <p class="text-slate-500">No verified balances yet. Use Start New Month when you are ready.</p>
+  {% endfor %}
+</div>
+{% endblock %}

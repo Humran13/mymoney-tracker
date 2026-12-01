@@ -162,3 +162,67 @@ class Transfer(UserOwnedModel):
 
     def __str__(self):
         return f"Transfer {self.amount} {self.from_account} -> {self.to_account}"
+
+
+class BalanceCheckpoint(UserOwnedModel):
+    """A user-verified account balance at the **start** of `effective_date`.
+
+    Semantics (one definition, used by every balance calculation): the balance
+    at the beginning of `effective_date`, *before* any posting dated that day.
+    Balance on/after that date = `verified_balance` + postings dated on/after
+    `effective_date`. Postings dated earlier are untouched history; they still
+    feed earlier months' reports but no longer feed this account's balance
+    after the checkpoint, so nothing is counted twice and nothing is rewritten.
+
+    `FinancialAccount.opening_balance`/`opening_balance_date` stay the account's
+    original starting point. A checkpoint never edits them or any posting; the
+    gap between what the ledger calculated and what the user verified is the
+    *reconciliation variance*, reported separately from income and expenses.
+    """
+
+    class Source(models.TextChoices):
+        ENTERED = "entered", "Entered actual balance"
+        CALCULATED = "calculated", "Accepted calculated balance"
+
+    account = models.ForeignKey(FinancialAccount, on_delete=models.PROTECT, related_name="checkpoints")
+    effective_date = models.DateField(help_text="First day of the month this balance opens.")
+    verified_balance = money_field()
+    calculated_balance = money_field(help_text="What the ledger calculated when this was confirmed.")
+    source = models.CharField(max_length=12, choices=Source.choices, default=Source.ENTERED)
+    notes = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    voided_at = models.DateTimeField(null=True, blank=True)
+    void_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-effective_date", "account__name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "effective_date"],
+                condition=models.Q(voided_at__isnull=True),
+                name="unique_active_checkpoint_per_account_date",
+            ),
+        ]
+        indexes = [models.Index(fields=["account", "effective_date"])]
+
+    @property
+    def is_active(self):
+        return self.voided_at is None
+
+    @property
+    def difference(self):
+        """Variance against the snapshot taken at confirmation time."""
+        return self.verified_balance - self.calculated_balance
+
+    def clean(self):
+        if self.account_id and self.user_id and self.account.user_id != self.user_id:
+            raise ValidationError("The account does not belong to this user.")
+        if self.effective_date and self.effective_date.day != 1:
+            raise ValidationError("A monthly checkpoint must be dated the first day of a month.")
+        if self.verified_balance is not None and self.verified_balance < 0:
+            raise ValidationError("A verified balance cannot be negative.")
+
+    def __str__(self):
+        return f"{self.account} @ {self.effective_date}: {self.verified_balance}"
