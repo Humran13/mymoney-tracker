@@ -242,4 +242,6 @@ class MonthlyReportView(APIView):
         month = int(request.query_params.get("month", 0)) or today.month
         report = compute_monthly_report(request.user, year, month)
         report.pop("budgets", None)
+        report.pop("reconciliation_rows", None)  # model instances; totals are in the flat keys
+        report["month_status"] = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in report["month_status"].items()}
         return Response(report)

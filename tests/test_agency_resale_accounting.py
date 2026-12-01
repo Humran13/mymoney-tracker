@@ -19,7 +19,7 @@ from apps.transactions.services import create_transaction
 
 D = Decimal
 TODAY = timezone.localdate()
-START = TODAY.replace(day=1)
+START = TODAY - timedelta(days=40)  # never the 1st-of-month boundary, so "yesterday" is always valid
 
 
 class AccountingWorkflowBase(TestCase):

@@ -3,7 +3,8 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
-from apps.accounts.models import AccountPosting, FinancialAccount, balance_start_date
+from apps.accounts.models import AccountPosting, BalanceCheckpoint, FinancialAccount, balance_start_date
+from apps.accounts.services import account_balance_as_of
 
 
 def balance_as_of(user, date):
@@ -22,14 +23,9 @@ def balance_as_of(user, date):
     accounts = list(FinancialAccount.objects.filter(user=user, status=FinancialAccount.Status.ACTIVE))
     if any(date < balance_start_date(a) for a in accounts):
         return None
-    total = Decimal("0.00")
-    for account in accounts:
-        postings = AccountPosting.objects.filter(
-            user=user, account=account, occurred_on__gte=balance_start_date(account), occurred_on__lte=date
-        )
-        posted = postings.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-        total += account.opening_balance + posted
-    return total
+    # Checkpoint-aware: a verified balance dated after `date` is invisible here,
+    # so a later fresh start never rewrites an earlier day's closing figure.
+    return sum((account_balance_as_of(a, date) for a in accounts), Decimal("0.00"))
 
 
 def day_breakdown(user, date):
@@ -61,7 +57,27 @@ def day_breakdown(user, date):
         "received": received,
         "spent": spent,
         "net": received - spent,
+        "reconciliation_adjustment": reconciliation_adjustments(user, date, date),
         "by_type": totals,
         "transfers_in": totals.get(AccountPosting.SourceType.TRANSFER_IN, Decimal("0.00")),
         "transfers_out": -totals.get(AccountPosting.SourceType.TRANSFER_OUT, Decimal("0.00")),
     }
+
+
+def reconciliation_adjustments(user, start, end):
+    """Sum of (verified - calculated) for active monthly checkpoints taking
+    effect in [start, end] on active accounts. Reported separately from cash
+    received/paid out: it is a correction of the starting position, never
+    income or an expense, and it creates no ledger posting."""
+    from apps.accounts.checkpoints import live_variance
+
+    total = Decimal("0.00")
+    for checkpoint in BalanceCheckpoint.objects.filter(
+        user=user,
+        voided_at__isnull=True,
+        effective_date__gte=start,
+        effective_date__lte=end,
+        account__status=FinancialAccount.Status.ACTIVE,
+    ).select_related("account"):
+        total += live_variance(checkpoint)
+    return total

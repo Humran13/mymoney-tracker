@@ -20,6 +20,23 @@
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4"><p class="text-xs text-slate-500">Mobile Money Fees</p><p class="text-xl font-bold">{{ report.mobile_money_fees|money }}</p></div>
 </div>
 
+<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 mb-6" data-testid="balance-rollforward">
+  <h2 class="font-semibold mb-1">Balance roll-forward</h2>
+  <p class="text-xs text-slate-500 mb-3">Opening balances: <strong>{{ report.month_status.opening_label }}</strong> &middot; Recorded activity: <strong>{{ report.month_status.activity_label }}</strong>. These are separate facts.</p>
+  {% if report.balance_unavailable %}
+  <p class="text-sm text-slate-500">Balances are unavailable for this month (an account starts later).</p>
+  {% else %}
+  <div class="flex justify-between text-sm py-1"><span>Opening balance</span><span>{{ report.opening_balance|money }}</span></div>
+  <div class="flex justify-between text-sm py-1"><span>+ Recorded net account movements</span><span>{{ report.recorded_net_movement|money }}</span></div>
+  <div class="flex justify-between text-sm py-1"><span>+ Reconciliation adjustments (verified &minus; calculated; not income or expense)</span><span>{{ report.reconciliation_adjustments|money }}</span></div>
+  <div class="flex justify-between text-sm py-1 font-medium border-t"><span>= Closing balance</span><span>{{ report.closing_balance|money }}</span></div>
+  {% endif %}
+  {% for row in report.reconciliation_rows %}
+  <p class="text-xs text-slate-500 mt-1">{{ row.checkpoint.account.name }}: calculated {{ row.calculated|money }}, verified {{ row.checkpoint.verified_balance|money }}.</p>
+  {% endfor %}
+  <p class="text-xs text-slate-500 mt-3">Actual cash (UGX accounts) {{ report.cash_on_hand_ugx|money }} &minus; funds held for others {{ report.held_funds_liability|money }} = <strong>{{ report.net_cash_after_held_funds|money }}</strong> cash after third-party obligations. A cash-based indicator, not net worth. Debts, receivables and inventory are unchanged by starting a new month.</p>
+</div>
+
 <div class="grid lg:grid-cols-3 gap-6 mb-6">
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5"><h2 class="font-semibold mb-3">Business resale</h2><div class="flex justify-between text-sm py-1"><span>Revenue recognized</span><span>{{ report.business_revenue|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Customer cash collected</span><span>{{ report.customer_payments_collected|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Cost of goods sold</span><span>{{ report.cost_of_goods_sold|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Business fees</span><span>{{ report.business_fees|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Operating expenses (including fees)</span><span>{{ report.business_operating_expenses|money }}</span></div><div class="flex justify-between text-sm py-1 font-medium border-t"><span>Gross profit</span><span>{{ report.business_gross_profit|money }}</span></div><div class="flex justify-between text-sm py-1 font-semibold"><span>Net profit</span><span>{{ report.business_net_profit|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Customer balances due</span><span>{{ report.customer_receivable|money }}</span></div></div>
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5"><h2 class="font-semibold mb-3">Funds held for others</h2><div class="flex justify-between text-sm py-1"><span>Received</span><span>{{ report.held_received|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Distributed</span><span>{{ report.held_distributed|money }}</span></div><div class="flex justify-between text-sm py-1"><span>Owner-borne fees</span><span>{{ report.held_owner_fees|money }}</span></div><div class="flex justify-between text-sm py-1 font-medium border-t"><span>Outstanding liability</span><span>{{ report.held_funds_liability|money }}</span></div><p class="text-xs text-slate-500 mt-2">Principal is excluded from personal income and expenses.</p></div>

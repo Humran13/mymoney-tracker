@@ -84,7 +84,9 @@ class Borrowing(UserOwnedModel):
         """
         if self.debt_type != Borrowing.DebtType.CASH_LOAN or not self.receiving_account_id:
             return False
-        return self.date_borrowed >= self.receiving_account.balance_start_date
+        from apps.accounts.services import balance_cutoff
+
+        return self.date_borrowed >= balance_cutoff(self.receiving_account)
 
 
 class BorrowingRepayment(UserOwnedModel):

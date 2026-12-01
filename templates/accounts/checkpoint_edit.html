@@ -1,0 +1,42 @@
+{% extends "base/base.html" %}
+{% load money %}
+{% block title %}Correct verified balance · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include "base/_back_link.html" with back_url_name="accounts:checkpoint_list" %}
+<h1 class="text-xl font-semibold mb-1">Correct {{ cp.account.name }} &middot; {{ cp.effective_date|date:"F Y" }}</h1>
+<p class="text-sm text-slate-500 mb-4">Current verified opening balance: <span class="font-medium">{{ cp.verified_balance|money }}</span>.
+The previous value is kept in the audit history.</p>
+
+{% if preview %}
+<div class="bg-amber-50 border border-amber-300 rounded-xl p-4 mb-4 text-sm text-amber-900" data-testid="preview">
+  <p class="font-medium mb-2">Review before saving</p>
+  <div class="flex justify-between"><span>Verified balance</span><span>{{ preview.old|money }} &rarr; <strong>{{ preview.new|money }}</strong></span></div>
+  <div class="flex justify-between"><span>Change</span><span>{% if preview.delta > 0 %}+{% endif %}{{ preview.delta|money }}</span></div>
+  <div class="flex justify-between"><span>New reconciliation variance</span><span>{% if preview.new_variance > 0 %}+{% endif %}{{ preview.new_variance|money }}</span></div>
+  <p class="mt-2">This changes this account's balance and reports from {{ cp.effective_date|date:"d M Y" }}{% if preview.affected_until %} until {{ preview.affected_until|date:"d M Y" }} (the next verified balance takes over after that){% else %} onward{% endif %}.
+  Earlier months are unchanged.{% if preview.closed_days %} {{ preview.closed_days }} daily closing{{ preview.closed_days|pluralize }} in that period stay closed; their figures will now reflect this correction.{% endif %}</p>
+  <form method="post" class="mt-3">
+    {% csrf_token %}
+    <input type="hidden" name="step" value="confirm">
+    <input type="hidden" name="version" value="{{ version }}">
+    <input type="hidden" name="verified_balance" value="{{ raw }}">
+    <button type="submit" data-submit-once class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm">Confirm correction</button>
+  </form>
+</div>
+{% endif %}
+
+<form method="post" class="space-y-3">
+  {% csrf_token %}
+  <input type="hidden" name="version" value="{{ version }}">
+  <div>
+    <label class="text-xs text-slate-500" for="verified_balance">Corrected actual balance ({{ cp.account.currency_code }})</label>
+    <input id="verified_balance" name="verified_balance" type="text" inputmode="decimal" value="{{ raw }}" autocomplete="off">
+  </div>
+  <button type="submit" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm">Preview change</button>
+</form>
+<script>
+document.querySelectorAll('[data-submit-once]').forEach(function (b) {
+  b.closest('form').addEventListener('submit', function () { b.disabled = true; });
+});
+</script>
+{% endblock %}

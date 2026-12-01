@@ -24,7 +24,8 @@ from decimal import Decimal
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction as db_transaction
 
-from apps.accounts.models import AccountPosting, balance_start_date
+from apps.accounts.models import AccountPosting
+from apps.accounts.services import balance_cutoff
 from apps.accounts.services import account_balance, sync_postings
 
 from . import services
@@ -50,7 +51,7 @@ def money(value) -> str:
 def _effective(account, amount, occurred_on):
     """What a posting contributes to `account_balance`: postings dated before
     the account's starting date are history already inside the opening balance."""
-    return amount if occurred_on >= balance_start_date(account) else ZERO
+    return amount if occurred_on >= balance_cutoff(account) else ZERO
 
 
 def posting_delta(source_obj, new_specs) -> dict:
@@ -81,10 +82,10 @@ def describe_balance_changes(delta) -> list:
 def _history_warnings(specs) -> list:
     notes = []
     for spec in specs:
-        start = balance_start_date(spec["account"])
+        start = balance_cutoff(spec["account"])
         if spec["occurred_on"] < start:
             notes.append(
-                f"{spec['account'].name} starts on {start:%d %b %Y}. This is dated before that, so it is kept "
+                f"{spec['account'].name}'s balance was last verified as of {start:%d %b %Y}. This is dated before that, so it is kept "
                 "as history and does not change the account's current balance."
             )
     return sorted(set(notes))

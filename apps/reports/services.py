@@ -9,6 +9,7 @@ from apps.debts.models import Borrowing, BorrowingRepayment, Lending, LendingRep
 from apps.goals.models import GoalAllocation
 from apps.transactions.models import Transaction
 from apps.accounting.reporting import period_summary, position_summary
+from apps.accounts import checkpoints as checkpoint_services
 
 
 def month_bounds(year, month):
@@ -102,6 +103,13 @@ def compute_monthly_report(user, year, month):
     agency = period_summary(user, start, end)
     expense_total += agency["additional_personal_expenses"]
     position = position_summary(user, end)
+    # Reconciliation is a correction of the starting cash position, kept
+    # entirely outside income/expenses/cash flow. The roll-forward is
+    # opening + recorded net movements + reconciliation adjustments = closing.
+    reconciliation = checkpoint_services.monthly_checkpoint_summary(user, start, end)
+    recorded_movement = checkpoint_services.net_posting_movement(user, start, end)
+    held_view = checkpoint_services.held_funds_view(user, end)
+    month_state = checkpoint_services.month_status(user, start)
 
     opening_outstanding_debts = sum(
         (outstanding_borrowing_as_of(b, prev_month_end) for b in Borrowing.objects.filter(user=user, date_borrowed__lte=prev_month_end)),
@@ -153,6 +161,12 @@ def compute_monthly_report(user, year, month):
         "closing_outstanding_receivables": closing_outstanding_receivables,
         "budgets": budgets,
         "savings_contributions": savings_contributions,
+        "reconciliation_adjustments": reconciliation["total_variance"],
+        "reconciliation_rows": reconciliation["rows"],
+        "recorded_net_movement": recorded_movement,
+        "cash_on_hand_ugx": held_view["cash"],
+        "net_cash_after_held_funds": held_view["net_cash"],
+        "month_status": month_state,
         **agency,
         **position,
     }
